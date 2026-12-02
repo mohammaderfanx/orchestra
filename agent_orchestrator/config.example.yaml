@@ -1,0 +1,46 @@
+# Orchestrator configuration. Copy to config.yaml (`orchestrator init` does this for you).
+
+architect:
+  model: gpt-4.1               # any chat model that supports Structured Outputs (e.g. o3)
+  api_key_env: OPENAI_API_KEY  # env var (or .env entry) holding the key
+  base_url: null               # optional OpenAI-compatible endpoint
+  max_diff_chars: 12000        # git diff sent to the Architect is truncated to this size ...
+  max_diff_lines: 400          # ... and this many lines
+  max_report_chars: 8000       # latest report is truncated to this size
+  max_file_listing: 300        # max tracked file paths listed to the Architect
+  max_output_tokens: 8000
+  temperature: null            # leave null for reasoning models (o-series)
+  validation_retries: 2        # re-ask if the structured answer is inconsistent
+  input_cost_per_1m_usd: 2.0   # used only for the cost estimate; keep in sync with pricing
+  output_cost_per_1m_usd: 8.0
+
+executor:
+  # Executed through the shell from the repo root. {task_file} is replaced with
+  # ".agent/task.md". The task is also available as $AGENT_TASK_FILE.
+  command_template: 'copilot -p "$(cat {task_file})" --allow-all-tools'
+  verify_commands:
+    - "pytest -q"
+    - "ruff check ."
+  timeout_seconds: 1800
+  verify_timeout_seconds: 600
+  max_output_chars: 6000       # output tail kept per command in the report
+
+guardrails:
+  max_iterations: 10
+  max_consecutive_failures: 3  # identical failure N times in a row -> PAUSED_FOR_HUMAN
+  protected_paths:             # glob patterns; trailing "/" = whole directory
+    - ".github/workflows/"
+    - ".env*"
+    - "**/migrations/"
+    - "*.pem"
+    - "*.key"
+  block_on_protected_paths: true   # false = only warn in the report
+  max_total_tokens: null       # Architect token budget (null = unlimited)
+  max_cost_usd: null           # estimated cost budget (null = unlimited)
+
+git:
+  auto_commit: true            # checkpoint commit after every iteration
+  use_branch: true             # work on a dedicated branch
+  branch_prefix: "agent/"
+  branch_name: "auto-dev"      # -> agent/auto-dev
+  commit_no_verify: true       # skip pre-commit hooks for checkpoint commits
